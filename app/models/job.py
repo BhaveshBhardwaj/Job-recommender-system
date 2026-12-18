@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Literal
 
 
 class JobResponse(BaseModel):
@@ -19,3 +19,8 @@ class ResumeRecommendationResponse(BaseModel):
     extracted_skills: List[str]
     total_jobs: int
     jobs: List[JobResponse]
+
+
+class ExportJobsRequest(BaseModel):
+    jobs: List[JobResponse]
+    format: Literal["csv", "json"] = "csv"

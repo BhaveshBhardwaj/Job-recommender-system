@@ -1,11 +1,14 @@
 import asyncio
+import csv
+import io
+import json
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from typing import List, Optional
-from app.models.job import JobResponse, ResumeRecommendationResponse
+from app.models.job import ExportJobsRequest, JobResponse, ResumeRecommendationResponse
 from app.services.recommender import deduplicate_jobs, score_and_rank_jobs
 from app.utils.cache import TTLCache
 from app.utils.resume_parser import extract_text_from_resume
@@ -150,6 +153,57 @@ async def recommend_from_resume(
         extracted_skills=extracted_skills,
         total_jobs=len(jobs),
         jobs=jobs,
+    )
+
+
+@app.post("/export-jobs")
+async def export_jobs(payload: ExportJobsRequest):
+    if not payload.jobs:
+        raise HTTPException(status_code=400, detail="No jobs provided to export.")
+
+    if payload.format == "json":
+        content = json.dumps([job.model_dump() for job in payload.jobs], indent=2)
+        return Response(
+            content=content,
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="recommended_jobs.json"'},
+        )
+
+    output = io.StringIO()
+    fieldnames = [
+        "title",
+        "company",
+        "location",
+        "match_score",
+        "source",
+        "matched_skills",
+        "missing_skills",
+        "skills_required",
+        "apply_link",
+        "description",
+    ]
+    writer = csv.DictWriter(output, fieldnames=fieldnames)
+    writer.writeheader()
+    for job in payload.jobs:
+        writer.writerow(
+            {
+                "title": job.title,
+                "company": job.company,
+                "location": job.location,
+                "match_score": job.match_score,
+                "source": job.source,
+                "matched_skills": "; ".join(job.matched_skills),
+                "missing_skills": "; ".join(job.missing_skills),
+                "skills_required": "; ".join(job.skills_required),
+                "apply_link": job.apply_link,
+                "description": job.description,
+            }
+        )
+
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="recommended_jobs.csv"'},
     )
 
 @app.get("/")
