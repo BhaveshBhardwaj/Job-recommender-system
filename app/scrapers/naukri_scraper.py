@@ -1,101 +1,96 @@
+import logging
 from typing import List, Optional
-import aiohttp
-from bs4 import BeautifulSoup
 from app.models.job import JobResponse
-import json
-import os
-from dotenv import load_dotenv
+from app.scrapers.base_scraper import BaseScraper
+from app.utils.skill_extractor import extract_skills
 
-load_dotenv()
+logger = logging.getLogger(__name__)
 
-class NaukriScraper:
-    def __init__(self):
+
+class NaukriScraper(BaseScraper):
+    source_name = "Naukri"
+
+    def __init__(self, timeout: float = 10.0):
+        super().__init__(timeout=timeout)
         self.base_url = "https://www.naukri.com/jobs-in-india"
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
-        }
 
     async def search_jobs(
         self,
         skills: List[str],
         location: Optional[str] = None,
-        experience: Optional[int] = None
+        experience: Optional[int] = None,
     ) -> List[JobResponse]:
-        """
-        Search for jobs on Naukri.com based on skills and other criteria
-        """
+        """Search for jobs on Naukri.com based on skills and other criteria."""
+        keywords = "-".join(s.lower().replace(" ", "-") for s in skills)
+        search_url = f"{self.base_url}/{keywords}"
+        if location:
+            search_url += f"-in-{location.lower().replace(' ', '-')}"
+
+        params = {}
+        if experience is not None:
+            params["experience"] = self._get_experience_filter(experience)
+
+        html = await self._fetch_text(search_url, params=params or None)
+        if not html:
+            return []
+        return self._parse_jobs(html, fallback_skills=skills)
+
+    def _parse_jobs(
+        self, html: str, fallback_skills: Optional[List[str]] = None
+    ) -> List[JobResponse]:
+        """Parse Naukri jobs from HTML response."""
         try:
-            # Construct search query
-            keywords = "-".join(skills)
-            search_url = f"{self.base_url}/{keywords}"
-            if location:
-                search_url += f"-in-{location}"
-
-            async with aiohttp.ClientSession(headers=self.headers) as session:
-                async with session.get(search_url) as response:
-                    if response.status == 200:
-                        html = await response.text()
-                        return self._parse_jobs(html)
-                    else:
-                        return []
-
-        except Exception as e:
-            print(f"Error scraping Naukri: {str(e)}")
+            from bs4 import BeautifulSoup
+        except ImportError:
+            logger.warning("beautifulsoup4 is not installed; skipping HTML parsing")
             return []
 
-    def _parse_jobs(self, html: str) -> List[JobResponse]:
-        """
-        Parse Naukri jobs from HTML response
-        """
-        jobs = []
-        soup = BeautifulSoup(html, 'html.parser')
-        job_cards = soup.find_all('article', class_='jobTuple')
+        jobs: List[JobResponse] = []
+        soup = BeautifulSoup(html, "html.parser")
+        job_cards = soup.find_all("article", class_="jobTuple")
 
         for card in job_cards:
             try:
-                title = card.find('a', class_='title').text.strip()
-                company = card.find('a', class_='subTitle').text.strip()
-                location = card.find('li', class_='location').text.strip()
-                link = card.find('a', class_='title').get('href')
-                
-                # Get detailed job description
-                description, skills_required = self._get_job_details(link)
+                title_el = card.find("a", class_="title")
+                company_el = card.find("a", class_="subTitle")
+                location_el = card.find("li", class_="location")
+                if not (title_el and company_el):
+                    continue
 
-                jobs.append(JobResponse(
-                    title=title,
-                    company=company,
-                    location=location,
-                    description=description,
-                    skills_required=skills_required,
-                    source="Naukri",
-                    apply_link=link
-                ))
+                title = title_el.text.strip()
+                company = company_el.text.strip()
+                job_location = location_el.text.strip() if location_el else "India"
+                link = title_el.get("href") or ""
 
-            except Exception as e:
-                print(f"Error parsing job card: {str(e)}")
+                description = f"{title} at {company} ({job_location})."
+                extracted = extract_skills(title, use_nlp_fallback=False)
+                skills_required = extracted or list(fallback_skills or [])
+
+                jobs.append(
+                    JobResponse(
+                        title=title,
+                        company=company,
+                        location=job_location,
+                        description=description,
+                        skills_required=skills_required,
+                        source=self.source_name,
+                        apply_link=link,
+                    )
+                )
+            except Exception as exc:
+                logger.debug("Error parsing Naukri job card: %s", exc)
                 continue
 
         return jobs
 
-    def _get_job_details(self, job_url: str) -> tuple[str, List[str]]:
-        """
-        Get detailed job information from the job page
-        """
-        # This would need to be implemented with proper rate limiting and error handling
-        # For now, return placeholder data
-        return "Job description placeholder", ["Skill 1", "Skill 2"]
-
     def _get_experience_filter(self, years: int) -> str:
-        """
-        Convert years of experience to Naukri's filter format
-        """
+        """Convert years of experience to Naukri's filter format."""
         if years <= 1:
             return "0-1"
-        elif years <= 3:
+        if years <= 3:
             return "1-3"
-        elif years <= 5:
+        if years <= 5:
             return "3-5"
-        elif years <= 10:
+        if years <= 10:
             return "5-10"
-        else:
-            return "10-50"
+        return "10-50"
