@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from app.models.job import JobResponse, ResumeRecommendationResponse
 from app.services.recommender import deduplicate_jobs, score_and_rank_jobs
+from app.utils.cache import TTLCache
 from app.utils.resume_parser import extract_text_from_resume
 from app.utils.skill_extractor import extract_skills
 from app.scrapers.linkedin_scraper import LinkedInScraper
@@ -35,16 +36,36 @@ class UserQuery(BaseModel):
     experience: Optional[int] = None
 
 
+class SkillExtractRequest(BaseModel):
+    text: str
+
+
+search_cache = TTLCache(ttl_seconds=300, max_size=128)
+
+
+def _get_scrapers():
+    return [
+        LinkedInScraper(),
+        NaukriScraper(),
+        RemotiveScraper(),
+    ]
+
+
 async def _run_job_search(
     skills: List[str],
     location: Optional[str] = None,
     experience: Optional[int] = None,
 ) -> List[JobResponse]:
-    scrapers = [
-        LinkedInScraper(),
-        NaukriScraper(),
-        RemotiveScraper(),
-    ]
+    cache_key = (
+        tuple(sorted(s.lower() for s in skills)),
+        (location or "").strip().lower(),
+        experience,
+    )
+    cached = search_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    scrapers = _get_scrapers()
 
     results = await asyncio.gather(
         *(
@@ -64,12 +85,28 @@ async def _run_job_search(
             all_jobs.extend(res)
 
     unique_jobs = deduplicate_jobs(all_jobs)
-    return score_and_rank_jobs(
+    ranked = score_and_rank_jobs(
         unique_jobs,
         user_skills=skills,
         location=location,
         experience=experience,
     )
+    search_cache.set(cache_key, ranked)
+    return ranked
+
+
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "ok",
+        "sources": [s.source_name for s in _get_scrapers()],
+        "cache_entries": len(search_cache),
+    }
+
+
+@app.post("/extract-skills")
+async def extract_skills_endpoint(payload: SkillExtractRequest):
+    return {"skills": extract_skills(payload.text)}
 
 
 @app.post("/recommend-jobs", response_model=List[JobResponse])
