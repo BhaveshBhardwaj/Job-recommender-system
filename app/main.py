@@ -1,12 +1,13 @@
 import asyncio
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
-from app.models.job import JobResponse
+from app.models.job import JobResponse, ResumeRecommendationResponse
 from app.services.recommender import deduplicate_jobs, score_and_rank_jobs
+from app.utils.resume_parser import extract_text_from_resume
 from app.utils.skill_extractor import extract_skills
 from app.scrapers.linkedin_scraper import LinkedInScraper
 from app.scrapers.naukri_scraper import NaukriScraper
@@ -34,14 +35,11 @@ class UserQuery(BaseModel):
     experience: Optional[int] = None
 
 
-@app.post("/recommend-jobs", response_model=List[JobResponse])
-async def recommend_jobs(user_query: UserQuery):
-    # Extract skills from user query
-    extracted_skills = extract_skills(user_query.query)
-
-    if not extracted_skills:
-        raise HTTPException(status_code=400, detail="No skills could be extracted from the query")
-
+async def _run_job_search(
+    skills: List[str],
+    location: Optional[str] = None,
+    experience: Optional[int] = None,
+) -> List[JobResponse]:
     scrapers = [
         LinkedInScraper(),
         NaukriScraper(),
@@ -51,9 +49,9 @@ async def recommend_jobs(user_query: UserQuery):
     results = await asyncio.gather(
         *(
             scraper.search_jobs(
-                skills=extracted_skills,
-                location=user_query.location,
-                experience=user_query.experience,
+                skills=skills,
+                location=location,
+                experience=experience,
             )
             for scraper in scrapers
         ),
@@ -68,9 +66,53 @@ async def recommend_jobs(user_query: UserQuery):
     unique_jobs = deduplicate_jobs(all_jobs)
     return score_and_rank_jobs(
         unique_jobs,
-        user_skills=extracted_skills,
+        user_skills=skills,
+        location=location,
+        experience=experience,
+    )
+
+
+@app.post("/recommend-jobs", response_model=List[JobResponse])
+async def recommend_jobs(user_query: UserQuery):
+    extracted_skills = extract_skills(user_query.query)
+    if not extracted_skills:
+        raise HTTPException(status_code=400, detail="No skills could be extracted from the query")
+
+    return await _run_job_search(
+        skills=extracted_skills,
         location=user_query.location,
         experience=user_query.experience,
+    )
+
+
+@app.post("/recommend-from-resume", response_model=ResumeRecommendationResponse)
+async def recommend_from_resume(
+    file: UploadFile = File(...),
+    location: Optional[str] = Form(default=None),
+    experience: Optional[int] = Form(default=None),
+):
+    content = await file.read()
+    try:
+        resume_text = extract_text_from_resume(file.filename or "resume.txt", content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    extracted_skills = extract_skills(resume_text)
+    if not extracted_skills:
+        raise HTTPException(
+            status_code=400,
+            detail="No technical skills could be extracted from the uploaded resume.",
+        )
+
+    jobs = await _run_job_search(
+        skills=extracted_skills,
+        location=location,
+        experience=experience,
+    )
+    return ResumeRecommendationResponse(
+        extracted_skills=extracted_skills,
+        total_jobs=len(jobs),
+        jobs=jobs,
     )
 
 @app.get("/")

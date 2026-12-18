@@ -13,3 +13,9 @@ class JobResponse(BaseModel):
     match_score: float = 0.0
     matched_skills: List[str] = Field(default_factory=list)
     missing_skills: List[str] = Field(default_factory=list)
+
+
+class ResumeRecommendationResponse(BaseModel):
+    extracted_skills: List[str]
+    total_jobs: int
+    jobs: List[JobResponse]
