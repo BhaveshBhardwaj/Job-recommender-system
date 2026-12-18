@@ -1,5 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List
+
 
 class JobResponse(BaseModel):
     title: str
@@ -9,3 +10,6 @@ class JobResponse(BaseModel):
     skills_required: List[str]
     source: str
     apply_link: str
+    match_score: float = 0.0
+    matched_skills: List[str] = Field(default_factory=list)
+    missing_skills: List[str] = Field(default_factory=list)

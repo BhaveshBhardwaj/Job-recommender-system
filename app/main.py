@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
 from app.models.job import JobResponse
+from app.services.recommender import deduplicate_jobs, score_and_rank_jobs
 from app.utils.skill_extractor import extract_skills
 from app.scrapers.linkedin_scraper import LinkedInScraper
 from app.scrapers.naukri_scraper import NaukriScraper
@@ -64,7 +65,13 @@ async def recommend_jobs(user_query: UserQuery):
         if isinstance(res, list):
             all_jobs.extend(res)
 
-    return all_jobs
+    unique_jobs = deduplicate_jobs(all_jobs)
+    return score_and_rank_jobs(
+        unique_jobs,
+        user_skills=extracted_skills,
+        location=user_query.location,
+        experience=user_query.experience,
+    )
 
 @app.get("/")
 async def root():
