@@ -1,15 +1,15 @@
 # Job Recommendation System
 
-A FastAPI-based job recommendation system that extracts skills from user queries and finds relevant jobs from multiple platforms like LinkedIn and Naukri.com.
+A FastAPI-based job recommendation system that extracts and normalizes technical skills from natural language queries or uploaded resumes, fetches jobs concurrently from multiple platforms (LinkedIn, Naukri.com, and Remotive), ranks them by skill/location/experience relevance, and lets users bookmark and export matches.
 
 ## Features
 
-- Skill extraction from natural language queries
-- Multi-platform job search (LinkedIn, Naukri.com)
-- Location-based job filtering
-- Experience-based filtering
-- Asynchronous job scraping
-- REST API interface
+- **Normalized Skill Extraction:** Curated tech taxonomy with alias resolution (e.g., `py` -> `Python`, `k8s` -> `Kubernetes`, `postgres` -> `PostgreSQL`) and optional spaCy fallback.
+- **Multi-Source Concurrent Search:** Shared async `BaseScraper` fetching LinkedIn, Naukri.com, and Remotive's public remote jobs API in parallel.
+- **Deduplication & Relevance Ranking:** Cross-source deduplication, `match_score` (0–100%), and `matched_skills` / `missing_skills` skill-gap breakdown.
+- **Resume / CV Matching:** Upload `.pdf`, `.txt`, or `.md` resumes to `POST /recommend-from-resume` for automatic skill extraction and job matching.
+- **TTL Caching & Diagnostics:** In-memory TTL cache for repeat queries, plus `GET /health` and `POST /extract-skills`.
+- **Bookmarking & Export:** Save jobs in the browser (`localStorage`) and export curated results as CSV or JSON via `POST /export-jobs`.
 
 ## Setup
 
@@ -24,15 +24,9 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-3. Download the spaCy model:
+3. (Optional) Download the spaCy model for fallback NLP extraction:
 ```bash
 python -m spacy download en_core_web_sm
-```
-
-4. Create a `.env` file with your credentials (if needed):
-```
-LINKEDIN_API_KEY=your_api_key
-NAUKRI_API_KEY=your_api_key
 ```
 
 ## Running the Application
@@ -42,40 +36,21 @@ NAUKRI_API_KEY=your_api_key
 uvicorn app.main:app --reload
 ```
 
-2. Access the API documentation at `http://localhost:8000/docs`
+2. Open `http://localhost:8000` for the web UI or `http://localhost:8000/docs` for Swagger API docs.
 
-## API Usage
-
-### Recommend Jobs
+## Running Tests
 
 ```bash
-POST /recommend-jobs
+pytest
 ```
 
-Request body:
-```json
-{
-    "query": "Looking for Python developer position with experience in Django and FastAPI",
-    "location": "Bangalore",
-    "age": 25,
-    "experience": 3
-}
-```
+## API Endpoints
 
-Response:
-```json
-[
-    {
-        "title": "Senior Python Developer",
-        "company": "Example Corp",
-        "location": "Bangalore",
-        "description": "Job description...",
-        "skills_required": ["Python", "Django", "FastAPI"],
-        "source": "LinkedIn",
-        "apply_link": "https://..."
-    }
-]
-```
+- `GET /health` — Service health, active job sources, and cache size
+- `POST /extract-skills` — Extract normalized skills from arbitrary text
+- `POST /recommend-jobs` — Recommend and rank jobs from a natural language query
+- `POST /recommend-from-resume` — Upload a `.pdf`, `.txt`, or `.md` resume for job matching
+- `POST /export-jobs` — Export job results as CSV or JSON
 
 ## Contributing
 
