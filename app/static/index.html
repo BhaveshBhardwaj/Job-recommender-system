@@ -5,256 +5,650 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Job Recommender</title>
     <style>
+        :root {
+            --bg: #f4f6f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #16a34a;
+            --warn: #d97706;
+            --border: #e2e8f0;
+        }
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
-            padding: 20px;
-            background-color: #f5f5f5;
+            padding: 24px;
+            background-color: var(--bg);
+            color: var(--text);
         }
 
         .container {
-            max-width: 1000px;
+            max-width: 1040px;
             margin: 0 auto;
-            background-color: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            background-color: var(--card);
+            padding: 28px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
         }
 
         h1 {
-            color: #2c3e50;
+            color: var(--text);
             text-align: center;
-            margin-bottom: 30px;
+            margin: 0 0 8px 0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--muted);
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            color: var(--muted);
+            border: none;
+            border-bottom: 3px solid transparent;
+            padding: 10px 16px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 0;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
         }
 
         .search-form {
             display: grid;
-            gap: 15px;
-            margin-bottom: 30px;
+            gap: 14px;
+            margin-bottom: 22px;
         }
 
         .form-group {
             display: grid;
-            grid-template-columns: 1fr 3fr;
+            grid-template-columns: 180px 1fr;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
         }
 
         label {
-            font-weight: bold;
-            color: #34495e;
+            font-weight: 600;
+            color: var(--text);
         }
 
-        input, button {
-            padding: 10px;
-            border: 1px solid #bdc3c7;
-            border-radius: 5px;
-            font-size: 16px;
+        input, select {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 15px;
         }
 
-        button {
-            background-color: #3498db;
+        .btn {
+            background-color: var(--primary);
             color: white;
             border: none;
             cursor: pointer;
-            padding: 12px;
-            font-weight: bold;
-            grid-column: span 2;
-            transition: background-color 0.3s;
+            padding: 11px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 15px;
+            transition: background-color 0.2s;
         }
 
-        button:hover {
-            background-color: #2980b9;
+        .btn:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background-color: #f1f5f9;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detected-skills {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .skill-tag {
+            background-color: #eff6ff;
+            color: var(--primary);
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .skill-tag.matched {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+
+        .skill-tag.missing {
+            background-color: #fef3c7;
+            color: #92400e;
         }
 
         .loading {
             text-align: center;
             display: none;
             margin: 20px 0;
+            color: var(--muted);
+            font-style: italic;
         }
 
-        .loading::after {
-            content: "Loading...";
-            color: #7f8c8d;
-            font-style: italic;
+        .error-message {
+            color: #dc2626;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            text-align: center;
+            padding: 10px;
+            display: none;
+            margin-bottom: 16px;
         }
 
         .job-list {
             display: grid;
-            gap: 20px;
+            gap: 16px;
         }
 
         .job-card {
-            background-color: #ffffff;
-            border: 1px solid #e1e1e1;
-            border-radius: 8px;
-            padding: 20px;
-            transition: transform 0.2s;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
         }
 
-        .job-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
         }
 
         .job-title {
-            color: #2c3e50;
-            margin: 0 0 10px 0;
-            font-size: 1.2em;
+            margin: 0 0 6px 0;
+            font-size: 1.15rem;
         }
 
-        .job-company {
-            color: #3498db;
-            font-weight: bold;
-            margin-bottom: 8px;
+        .match-badge {
+            background-color: #dcfce7;
+            color: #166534;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            white-space: nowrap;
         }
 
-        .job-location {
-            color: #7f8c8d;
-            margin-bottom: 8px;
+        .job-meta {
+            color: var(--muted);
+            font-size: 0.92rem;
+            margin-bottom: 10px;
         }
 
         .job-skills {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
             margin-top: 10px;
         }
 
-        .skill-tag {
-            background-color: #e8f4fc;
-            color: #3498db;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.9em;
+        .job-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-top: 14px;
         }
 
         .source-tag {
-            background-color: #2ecc71;
-            color: white;
-            padding: 4px 8px;
+            background-color: #e2e8f0;
+            color: var(--text);
+            padding: 4px 9px;
             border-radius: 4px;
-            font-size: 0.9em;
-            display: inline-block;
-            margin-top: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
         }
 
         .apply-button {
             display: inline-block;
-            background-color: #3498db;
+            background-color: var(--primary);
             color: white;
             text-decoration: none;
-            padding: 8px 16px;
-            border-radius: 4px;
-            margin-top: 10px;
-            font-weight: bold;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
         }
 
-        .apply-button:hover {
-            background-color: #2980b9;
+        .hidden {
+            display: none !important;
         }
 
-        .error-message {
-            color: #e74c3c;
-            text-align: center;
-            padding: 10px;
-            display: none;
+        @media (max-width: 680px) {
+            .form-group {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Job Recommender</h1>
-        
+        <p class="subtitle">Extract skills from your query or resume, compare skill gaps, and export matched roles.</p>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="queryTab">Search by Query</button>
+            <button class="tab-btn" data-tab="resumeTab">Upload Resume</button>
+            <button class="tab-btn" data-tab="savedTab">Saved Jobs (<span id="savedCount">0</span>)</button>
+        </div>
+
         <form class="search-form" id="searchForm">
             <div class="form-group">
                 <label for="query">Job Description:</label>
-                <input type="text" id="query" name="query" required 
-                    placeholder="E.g., Python developer with experience in Django and FastAPI">
+                <input type="text" id="query" name="query" required
+                    placeholder="E.g., Python developer with experience in Django, FastAPI, and Docker">
             </div>
-            
+
             <div class="form-group">
                 <label for="location">Location:</label>
-                <input type="text" id="location" name="location" 
-                    placeholder="E.g., Bangalore, Mumbai, Remote">
+                <input type="text" id="location" name="location"
+                    placeholder="E.g., Bangalore, Remote">
             </div>
-            
+
             <div class="form-group">
                 <label for="experience">Experience (years):</label>
-                <input type="number" id="experience" name="experience" min="0" max="50" 
+                <input type="number" id="experience" name="experience" min="0" max="50"
                     placeholder="Years of experience">
             </div>
-            
-            <button type="submit">Find Jobs</button>
+
+            <button type="submit" class="btn">Find Jobs</button>
         </form>
 
-        <div class="loading" id="loading"></div>
+        <form class="search-form hidden" id="resumeForm">
+            <div class="form-group">
+                <label for="resumeFile">Resume (.pdf, .txt, .md):</label>
+                <input type="file" id="resumeFile" name="file" accept=".pdf,.txt,.md" required>
+            </div>
+
+            <div class="form-group">
+                <label for="resumeLocation">Preferred Location:</label>
+                <input type="text" id="resumeLocation" name="location"
+                    placeholder="E.g., Remote, Bangalore">
+            </div>
+
+            <div class="form-group">
+                <label for="resumeExperience">Experience (years):</label>
+                <input type="number" id="resumeExperience" name="experience" min="0" max="50"
+                    placeholder="Years of experience">
+            </div>
+
+            <button type="submit" class="btn">Match Jobs from Resume</button>
+        </form>
+
+        <div class="detected-skills hidden" id="detectedSkills"></div>
+
+        <div class="toolbar hidden" id="resultsToolbar">
+            <div class="toolbar-group">
+                <label for="sourceFilter">Source:</label>
+                <select id="sourceFilter">
+                    <option value="all">All Sources</option>
+                </select>
+                <label for="sortBy">Sort:</label>
+                <select id="sortBy">
+                    <option value="score">Best Match</option>
+                    <option value="title">Title (A-Z)</option>
+                </select>
+            </div>
+            <div class="toolbar-group">
+                <button type="button" class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+                <button type="button" class="btn btn-secondary" id="exportJsonBtn">Export JSON</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">Searching job boards and scoring matches...</div>
         <div class="error-message" id="error"></div>
         <div class="job-list" id="jobList"></div>
     </div>
 
     <script>
+        const STORAGE_KEY = 'saved_job_recommendations_v1';
+        let currentJobs = [];
+        let activeTab = 'queryTab';
+
+        const loadingEl = document.getElementById('loading');
+        const errorEl = document.getElementById('error');
+        const jobListEl = document.getElementById('jobList');
+        const toolbarEl = document.getElementById('resultsToolbar');
+        const detectedSkillsEl = document.getElementById('detectedSkills');
+        const sourceFilterEl = document.getElementById('sourceFilter');
+        const sortByEl = document.getElementById('sortBy');
+        const savedCountEl = document.getElementById('savedCount');
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeUrl(url) {
+            try {
+                const parsed = new URL(url, window.location.origin);
+                return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '#';
+            } catch {
+                return '#';
+            }
+        }
+
+        function getSavedJobs() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function setSavedJobs(jobs) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+            savedCountEl.textContent = String(jobs.length);
+        }
+
+        function isSaved(job) {
+            return getSavedJobs().some((j) => j.apply_link === job.apply_link && j.title === job.title);
+        }
+
+        function toggleSaveJob(index) {
+            const sourceList = activeTab === 'savedTab' ? getSavedJobs() : getVisibleJobs();
+            const job = sourceList[index];
+            if (!job) return;
+
+            const saved = getSavedJobs();
+            const existingIdx = saved.findIndex(
+                (j) => j.apply_link === job.apply_link && j.title === job.title
+            );
+            if (existingIdx >= 0) {
+                saved.splice(existingIdx, 1);
+            } else {
+                saved.push(job);
+            }
+            setSavedJobs(saved);
+            renderJobs(activeTab === 'savedTab' ? saved : currentJobs);
+        }
+
+        function showDetectedSkills(skills) {
+            if (!skills || skills.length === 0) {
+                detectedSkillsEl.classList.add('hidden');
+                detectedSkillsEl.innerHTML = '';
+                return;
+            }
+            detectedSkillsEl.innerHTML =
+                '<strong>Extracted Skills:</strong> ' +
+                skills.map((s) => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
+            detectedSkillsEl.classList.remove('hidden');
+        }
+
+        function populateSourceFilter(jobs) {
+            const sources = Array.from(new Set(jobs.map((j) => j.source))).sort();
+            sourceFilterEl.innerHTML = '<option value="all">All Sources</option>';
+            sources.forEach((src) => {
+                const opt = document.createElement('option');
+                opt.value = src;
+                opt.textContent = src;
+                sourceFilterEl.appendChild(opt);
+            });
+        }
+
+        function getVisibleJobs() {
+            const base = activeTab === 'savedTab' ? getSavedJobs() : currentJobs;
+            const source = sourceFilterEl.value;
+            const filtered = source === 'all' ? [...base] : base.filter((j) => j.source === source);
+
+            if (sortByEl.value === 'title') {
+                filtered.sort((a, b) => a.title.localeCompare(b.title));
+            } else {
+                filtered.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
+            }
+            return filtered;
+        }
+
+        function renderJobs(jobs) {
+            errorEl.style.display = 'none';
+            if (!jobs || jobs.length === 0) {
+                toolbarEl.classList.add('hidden');
+                jobListEl.innerHTML = '';
+                errorEl.textContent =
+                    activeTab === 'savedTab'
+                        ? 'No saved jobs yet. Bookmark any job to see it here.'
+                        : 'No jobs found matching your criteria.';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            toolbarEl.classList.remove('hidden');
+            const visible = getVisibleJobs();
+
+            jobListEl.innerHTML = visible
+                .map((job, idx) => {
+                    const matched = (job.matched_skills || [])
+                        .map((s) => `<span class="skill-tag matched">✓ ${escapeHtml(s)}</span>`)
+                        .join('');
+                    const missing = (job.missing_skills || [])
+                        .slice(0, 6)
+                        .map((s) => `<span class="skill-tag missing">+ ${escapeHtml(s)}</span>`)
+                        .join('');
+                    const fallbackSkills =
+                        !matched && !missing
+                            ? (job.skills_required || [])
+                                  .map((s) => `<span class="skill-tag">${escapeHtml(s)}</span>`)
+                                  .join('')
+                            : '';
+
+                    const savedLabel = isSaved(job) ? 'Saved ★' : 'Save ☆';
+                    return `
+                        <div class="job-card">
+                            <div class="job-header">
+                                <h3 class="job-title">${escapeHtml(job.title)}</h3>
+                                <span class="match-badge">${escapeHtml(Math.round(job.match_score || 0))}% Match</span>
+                            </div>
+                            <div class="job-meta">
+                                <strong>${escapeHtml(job.company)}</strong> · 📍 ${escapeHtml(job.location)}
+                            </div>
+                            <p>${escapeHtml(job.description)}</p>
+                            <div class="job-skills">${matched}${missing}${fallbackSkills}</div>
+                            <div class="job-actions">
+                                <span class="source-tag">${escapeHtml(job.source)}</span>
+                                <a href="${escapeHtml(safeUrl(job.apply_link))}" target="_blank" rel="noopener noreferrer" class="apply-button">Apply Now</a>
+                                <button type="button" class="btn btn-secondary" onclick="toggleSaveJob(${idx})">${savedLabel}</button>
+                            </div>
+                        </div>
+                    `;
+                })
+                .join('');
+        }
+
+        async function exportCurrentJobs(format) {
+            const jobs = getVisibleJobs();
+            if (!jobs.length) return;
+            const response = await fetch('/export-jobs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jobs, format }),
+            });
+            if (!response.ok) return;
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `recommended_jobs.${format}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeTab = btn.dataset.tab;
+
+                document.getElementById('searchForm').classList.toggle('hidden', activeTab !== 'queryTab');
+                document.getElementById('resumeForm').classList.toggle('hidden', activeTab !== 'resumeTab');
+
+                if (activeTab === 'savedTab') {
+                    showDetectedSkills([]);
+                    const saved = getSavedJobs();
+                    populateSourceFilter(saved);
+                    renderJobs(saved);
+                } else {
+                    populateSourceFilter(currentJobs);
+                    if (currentJobs.length) renderJobs(currentJobs);
+                    else {
+                        jobListEl.innerHTML = '';
+                        toolbarEl.classList.add('hidden');
+                        errorEl.style.display = 'none';
+                    }
+                }
+            });
+        });
+
         document.getElementById('searchForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            
-            const loading = document.getElementById('loading');
-            const error = document.getElementById('error');
-            const jobList = document.getElementById('jobList');
-            
-            // Show loading, hide error
-            loading.style.display = 'block';
-            error.style.display = 'none';
-            jobList.innerHTML = '';
-            
+            loadingEl.style.display = 'block';
+            errorEl.style.display = 'none';
+            jobListEl.innerHTML = '';
+
+            const expVal = document.getElementById('experience').value;
+            const query = document.getElementById('query').value;
             const formData = {
-                query: document.getElementById('query').value,
+                query,
                 location: document.getElementById('location').value || null,
-                experience: parseInt(document.getElementById('experience').value) || null
+                experience: expVal !== '' ? parseInt(expVal, 10) : null,
             };
-            
+
             try {
-                const response = await fetch('http://127.0.0.1:8000/recommend-jobs', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(formData)
-                });
-                
-                if (!response.ok) {
-                    throw new Error('Failed to fetch jobs');
+                const [skillsRes, jobsRes] = await Promise.all([
+                    fetch('/extract-skills', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: query }),
+                    }),
+                    fetch('/recommend-jobs', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData),
+                    }),
+                ]);
+
+                if (skillsRes.ok) {
+                    const skillData = await skillsRes.json();
+                    showDetectedSkills(skillData.skills);
                 }
-                
-                const jobs = await response.json();
-                
-                if (jobs.length === 0) {
-                    error.textContent = 'No jobs found matching your criteria';
-                    error.style.display = 'block';
-                } else {
-                    jobList.innerHTML = jobs.map(job => `
-                        <div class="job-card">
-                            <h3 class="job-title">${job.title}</h3>
-                            <div class="job-company">${job.company}</div>
-                            <div class="job-location">📍 ${job.location}</div>
-                            <p>${job.description}</p>
-                            <div class="job-skills">
-                                ${job.skills_required.map(skill => 
-                                    `<span class="skill-tag">${skill}</span>`
-                                ).join('')}
-                            </div>
-                            <span class="source-tag">${job.source}</span>
-                            <br>
-                            <a href="${job.apply_link}" target="_blank" class="apply-button">Apply Now</a>
-                        </div>
-                    `).join('');
+
+                if (!jobsRes.ok) {
+                    const errBody = await jobsRes.json().catch(() => ({}));
+                    throw new Error(errBody.detail || 'Failed to fetch jobs');
                 }
+
+                currentJobs = await jobsRes.json();
+                populateSourceFilter(currentJobs);
+                renderJobs(currentJobs);
             } catch (err) {
-                error.textContent = 'Error: ' + err.message;
-                error.style.display = 'block';
+                errorEl.textContent = 'Error: ' + err.message;
+                errorEl.style.display = 'block';
             } finally {
-                loading.style.display = 'none';
+                loadingEl.style.display = 'none';
             }
         });
+
+        document.getElementById('resumeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fileInput = document.getElementById('resumeFile');
+            if (!fileInput.files.length) return;
+
+            loadingEl.style.display = 'block';
+            errorEl.style.display = 'none';
+            jobListEl.innerHTML = '';
+
+            const payload = new FormData();
+            payload.append('file', fileInput.files[0]);
+            const loc = document.getElementById('resumeLocation').value;
+            const exp = document.getElementById('resumeExperience').value;
+            if (loc) payload.append('location', loc);
+            if (exp !== '') payload.append('experience', exp);
+
+            try {
+                const response = await fetch('/recommend-from-resume', {
+                    method: 'POST',
+                    body: payload,
+                });
+                if (!response.ok) {
+                    const errBody = await response.json().catch(() => ({}));
+                    throw new Error(errBody.detail || 'Failed to process resume');
+                }
+                const data = await response.json();
+                showDetectedSkills(data.extracted_skills);
+                currentJobs = data.jobs || [];
+                populateSourceFilter(currentJobs);
+                renderJobs(currentJobs);
+            } catch (err) {
+                errorEl.textContent = 'Error: ' + err.message;
+                errorEl.style.display = 'block';
+            } finally {
+                loadingEl.style.display = 'none';
+            }
+        });
+
+        sourceFilterEl.addEventListener('change', () => renderJobs(activeTab === 'savedTab' ? getSavedJobs() : currentJobs));
+        sortByEl.addEventListener('change', () => renderJobs(activeTab === 'savedTab' ? getSavedJobs() : currentJobs));
+        document.getElementById('exportCsvBtn').addEventListener('click', () => exportCurrentJobs('csv'));
+        document.getElementById('exportJsonBtn').addEventListener('click', () => exportCurrentJobs('json'));
+
+        setSavedJobs(getSavedJobs());
     </script>
 </body>
 </html>
