@@ -1,86 +1,45 @@
 # Job Recommendation System
 
-A FastAPI-based job recommendation system that extracts skills from user queries and finds relevant jobs from multiple platforms like LinkedIn and Naukri.com.
+Describe your skills in plain English and get matching jobs from public job boards, ranked by how
+well they fit. Built with FastAPI, with a small web page included.
 
-## Features
+## Quick start
 
-- Skill extraction from natural language queries
-- Multi-platform job search (LinkedIn, Naukri.com)
-- Location-based job filtering
-- Experience-based filtering
-- Asynchronous job scraping
-- REST API interface
-
-## Setup
-
-1. Create a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-2. Install dependencies:
 ```bash
 pip install -r requirements.txt
-```
-
-3. Download the spaCy model:
-```bash
-python -m spacy download en_core_web_sm
-```
-
-4. Create a `.env` file with your credentials (if needed):
-```
-LINKEDIN_API_KEY=your_api_key
-NAUKRI_API_KEY=your_api_key
-```
-
-## Running the Application
-
-1. Start the FastAPI server:
-```bash
 uvicorn app.main:app --reload
 ```
 
-2. Access the API documentation at `http://localhost:8000/docs`
+Open <http://localhost:8000> for the page or <http://localhost:8000/docs> for the API.
 
-## API Usage
-
-### Recommend Jobs
+## API
 
 ```bash
-POST /recommend-jobs
+curl -X POST http://localhost:8000/recommend-jobs \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Python developer with Django and FastAPI", "location": "Remote", "experience": 2}'
 ```
 
-Request body:
-```json
-{
-    "query": "Looking for Python developer position with experience in Django and FastAPI",
-    "location": "Bangalore",
-    "age": 25,
-    "experience": 3
-}
+Returns the skills it recognised, the ranked jobs and any job board that could not be reached.
+
+## How it works
+
+1. `skills.py` finds known skills and common spellings ("k8s", "golang"). To support a new one,
+   add it to `SKILLS`.
+2. `sources.py` loads jobs from [Remotive](https://remotive.com) and
+   [Arbeitnow](https://www.arbeitnow.com) through their public APIs and caches them for six hours.
+3. `ranking.py` scores each job by the share of your skills it asks for, favours skills named in
+   the title, and lowers senior roles for juniors and the reverse.
+
+## Limitations
+
+- Coverage is mostly remote and European roles. LinkedIn and Naukri are not included because
+  neither offers a public job search API.
+- If you display these listings elsewhere, follow each board's terms, including linking back.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+ruff check . && pytest
 ```
-
-Response:
-```json
-[
-    {
-        "title": "Senior Python Developer",
-        "company": "Example Corp",
-        "location": "Bangalore",
-        "description": "Job description...",
-        "skills_required": ["Python", "Django", "FastAPI"],
-        "source": "LinkedIn",
-        "apply_link": "https://..."
-    }
-]
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a new Pull Request
